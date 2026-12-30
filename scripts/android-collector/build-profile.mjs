@@ -7,12 +7,14 @@ const root = resolve(here, '..', '..')
 const collectedPath = resolve(process.argv[2] || join(root, 'profiles', 'vivo-x200s-collected.json'))
 const baseDir = join(root, 'profiles', 'mac')
 const outDir = resolve(process.argv[3] || join(root, 'profiles', 'android-vivo-x200s'))
+const configPath = resolve(process.argv[4] || join(here, 'devices', 'vivo-x200s.json'))
 
 const collected = JSON.parse(readFileSync(collectedPath, 'utf8'))
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const writeJson = (name, value) => writeFileSync(join(outDir, name), JSON.stringify(value, null, 1) + '\n')
-const shapePatch = readJson(join(here, 'android-shape-patch.json'))
-const canvasPatch = readJson(join(here, 'android-canvas-patch.json'))
+const config = readJson(configPath)
+const shapePatch = readJson(resolve(here, config.shapePatch))
+const canvasPatch = readJson(resolve(here, config.canvasPatch))
 
 if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true })
 cpSync(baseDir, outDir, { recursive: true })
@@ -34,8 +36,8 @@ writeJson('profile.json', {
     availWidth: screenInfo.availWidth,
     availHeight: screenInfo.availHeight,
     colorDepth: screenInfo.colorDepth,
-    availLeft: 0,
-    availTop: 42,
+    availLeft: screenInfo.availLeft ?? config.screen.availLeft,
+    availTop: screenInfo.availTop ?? config.screen.availTop,
   },
   window: {
     innerWidth: win.innerWidth,
@@ -145,7 +147,7 @@ for (const [name, state] of Object.entries(collected.permissions || {})) {
 machine.permissionStates = permissionStates
 machine.source = {
   collector: 2,
-  manifest: 'vivo-x200s',
+  manifest: config.name,
   collectedAt: collected.meta.collectedAt.slice(0, 10),
   userAgent: nav.userAgent,
 }
@@ -153,27 +155,11 @@ writeJson('machine.json', machine)
 
 writeJson('fonts-linux.json', {
   description: 'Font families that Chrome resolves through local() on the collected machine.',
-  local: ['Droid Sans Mono', 'Jomolhari', 'Noto Color Emoji', 'Noto Serif'],
-  monospaceAdvance: 0.6021,
+  ...config.fonts,
 })
 
 const computedStyle = readJson(join(outDir, 'computed-style-chrome-158.json'))
-const computedFixes = {
-  columnRule: '2.85714px rgb(0, 0, 0)',
-  columnRuleWidth: '2.85714px',
-  font: '16px "Times New Roman"',
-  fontFamily: '"Times New Roman"',
-  outline: 'rgb(0, 0, 0) none 2.85714px',
-  outlineWidth: '2.85714px',
-  rowRule: '2.85714px rgb(0, 0, 0)',
-  rowRuleWidth: '2.85714px',
-  rule: '2.85714px rgb(0, 0, 0)',
-  ruleWidth: '2.85714px',
-  webkitColumnRule: '2.85714px rgb(0, 0, 0)',
-  webkitColumnRuleWidth: '2.85714px',
-  webkitTapHighlightColor: 'rgba(51, 181, 229, 0.4)',
-}
-for (const [name, value] of Object.entries(computedFixes)) {
+for (const [name, value] of Object.entries(config.computedFixes || {})) {
   const entry = computedStyle.values.find(([property]) => property === name)
   if (entry) entry[1] = value
 }
